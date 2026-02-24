@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>ULTIMATE Escape Room اير مشمس</title>
+
+<style>
+body{
+    font-family:'Comic Sans MS',cursive;
+    text-align:center;
+    background:linear-gradient(to bottom right,#0f2027,#203a43,#2c5364);
+    color:white;
+    padding:20px;
+}
+
+.box{
+    background:rgba(255,255,255,0.1);
+    padding:25px;
+    border-radius:20px;
+    max-width:800px;
+    margin:auto;
+    box-shadow:0 0 30px cyan;
+}
+
+/* TIMER STYLE */
+#timerDisplay {
+    font-size: 24px;
+    font-weight: bold;
+    margin-bottom: 10px;
+    padding: 10px;
+    border-radius: 10px;
+    background: rgba(0, 0, 0, 0.3);
+    display: inline-block;
+}
+
+.timer-low {
+    color: #ff1744;
+    animation: blink 0.5s infinite;
+}
+
+@keyframes blink {
+    50% { opacity: 0.5; }
+}
+
+/* BUTTON */
+button{
+    padding:10px 20px;
+    margin:8px;
+    border:none;
+    border-radius:12px;
+    cursor:pointer;
+    font-size:16px;
+    transition:0.3s;
+}
+button:hover{ transform:scale(1.1); }
+
+.next{background:#2962ff;color:white;}
+.correct{background:#00c853;color:white;}
+.wrong{background:#d50000;color:white;}
+
+/* BOSS */
+#boss{
+    font-size:70px;
+    animation:shake 1s infinite;
+}
+@keyframes shake{
+    0%,100%{transform:translateX(0);}
+    25%{transform:translateX(-5px);}
+    50%{transform:translateX(5px);}
+    75%{transform:translateX(-5px);}
+}
+
+/* DOOR */
+#door{
+    font-size:80px;
+    display:none;
+}
+.open{
+    animation:openDoor 2s forwards;
+}
+@keyframes openDoor{
+    from{transform:rotateY(0);}
+    to{transform:rotateY(90deg);}
+}
+
+/* CERTIFICATE */
+#certificate{
+    display:none;
+    background:white;
+    color:black;
+    padding:30px;
+    border-radius:20px;
+    margin-top:20px;
+}
+#certificate h2{ color:#2c5364; }
+
+</style>
+</head>
+
+<body>
+
+<div class="box">
+
+<h2>🕌 ESCAPE ROOM: اير مشمس</h2>
+
+<div id="start">
+<h3>Masukkan Nama Murid:</h3>
+<input type="text" id="playerName" placeholder="Nama anda">
+<br><br>
+<button class="next" onclick="startGame()">Mula Misi</button>
+</div>
+
+<div id="game" style="display:none;">
+    <div id="timerDisplay">Masa: <span id="time">30</span>s ⏱️</div>
+    <div id="boss">👹</div>
+    <h3 id="welcome"></h3>
+    <h3 id="question"></h3>
+    <div id="answers"></div>
+    <p>Nyawa: <span id="lives">3</span> ❤️</p>
+</div>
+
+<div id="finish" style="display:none;">
+    <h2 id="finalMessage"></h2>
+    <div id="door">🚪</div>
+    <br>
+    <button onclick="showCertificate()">Lihat Sijil</button>
+</div>
+
+<div id="certificate">
+    <h2 id="certTitle"></h2>
+    <p>Dengan ini disahkan bahawa</p>
+    <h1 id="certName"></h1>
+    <p id="certDesc"></p>
+    <p><b>Tajuk: Air Musyammas (اير مشمس)</b></p>
+    <p id="certDate"></p>
+    <button onclick="window.print()">Cetak Sijil</button>
+</div>
+
+</div>
+
+<audio id="correctSound" src="https://www.soundjay.com/buttons/sounds/button-3.mp3"></audio>
+<audio id="wrongSound" src="https://www.soundjay.com/buttons/sounds/button-10.mp3"></audio>
+<audio id="bossSound" src="https://www.soundjay.com/human/sounds/scream-01.mp3"></audio>
+<audio id="winSound" src="https://www.soundjay.com/misc/sounds/bell-ringing-05.mp3"></audio>
+
+<script>
+
+const questions=[
+    {q:"1) اڤاکه ڤڠرتين اير مشمس؟",
+    a:["اير نجيس","اير يڠ ڤانس دسببکن چهاي متهاري","اير برتوکر راس","اير سوچي"],correct:1},
+
+    {q:"2) حکوم اير مشمس؟",
+    a:["واجب","مکروه","حرام","سنة"],correct:1},
+
+    {q:"3) سبب مکروه؟",
+    a:["سبب ڤڽاکيت کوليـت","نجيس","تيدق چوکوڤ","برچمڤور"],correct:0},
+
+    {q:"4) برلاکو دالم بکس؟",
+    a:["بسي","کاين","امس","کايو"],correct:0}
+];
+
+let current, lives, player, perfect, timer, timeLeft;
+
+function resetGame(){
+    current=0;
+    lives=3;
+    timeLeft=30; // Tetapkan masa 30 saat
+    perfect=true;
+    document.getElementById("lives").innerText=lives;
+    document.getElementById("time").innerText=timeLeft;
+    document.getElementById("timerDisplay").classList.remove("timer-low");
+}
+
+function startCountdown() {
+    timer = setInterval(() => {
+        timeLeft--;
+        document.getElementById("time").innerText = timeLeft;
+
+        if (timeLeft <= 10) {
+            document.getElementById("timerDisplay").classList.add("timer-low");
+        }
+
+        if (timeLeft <= 0) {
+            clearInterval(timer);
+            loseGame("MASA TAMAT!");
+        }
+    }, 1000);
+}
+
+function startGame(){
+    player=document.getElementById("playerName").value.trim();
+    if(!player){ alert("Masukkan nama dahulu!"); return; }
+
+    resetGame();
+    document.getElementById("start").style.display="none";
+    document.getElementById("game").style.display="block";
+    document.getElementById("welcome").innerHTML="Lawan Boss, "+player+"!";
+    
+    loadQuestion();
+    startCountdown();
+}
+
+function loadQuestion(){
+    const q=questions[current];
+    document.getElementById("question").innerHTML=q.q;
+
+    let html="";
+    q.a.forEach((ans,i)=>{
+        html+=`<button onclick="checkAnswer(${i})">${ans}</button><br>`;
+    });
+    document.getElementById("answers").innerHTML=html;
+}
+
+function checkAnswer(index){
+    if(index===questions[current].correct){
+        document.getElementById("correctSound").play();
+        current++;
+
+        if(current<questions.length){
+            loadQuestion();
+        }else{
+            winGame();
+        }
+    }else{
+        document.getElementById("wrongSound").play();
+        lives--;
+        perfect=false;
+        document.getElementById("lives").innerText=lives;
+
+        if(lives<=0){
+            loseGame("NYAWA HABIS!");
+        }
+    }
+}
+
+function winGame(){
+    clearInterval(timer); // Berhentikan masa
+    document.getElementById("boss").innerHTML="💥";
+    document.getElementById("bossSound").play();
+
+    setTimeout(()=>{
+        document.getElementById("game").style.display="none";
+        document.getElementById("finish").style.display="block";
+
+        const door=document.getElementById("door");
+        door.style.display="block";
+        door.classList.add("open");
+
+        document.getElementById("winSound").play();
+        document.getElementById("finalMessage").innerHTML="TAHNIAH! BOSS TEWAS!";
+    },1200);
+}
+
+function loseGame(reason){
+    clearInterval(timer); // Berhentikan masa
+    perfect=false;
+    document.getElementById("game").style.display="none";
+    document.getElementById("finish").style.display="block";
+    document.getElementById("finalMessage").innerHTML="💀 ANDA TEWAS! <br><small>(" + reason + ")</small>";
+}
+
+function showCertificate(){
+    document.getElementById("certificate").style.display="block";
+    document.getElementById("certName").innerText=player;
+
+    const today=new Date();
+    document.getElementById("certDate").innerText="Tarikh: "+today.toLocaleDateString();
+
+    if(perfect){
+        document.getElementById("certTitle").innerHTML="🏆 SIJIL KEJAYAAN CEMERLANG";
+        document.getElementById("certDesc").innerHTML=
+        "Telah menjawab SEMUA soalan dengan betul, menewaskan Boss dalam masa yang ditetapkan tanpa kehilangan nyawa!";
+    }else{
+        document.getElementById("certTitle").innerHTML="🎖️ SIJIL PENYERTAAN";
+        document.getElementById("certDesc").innerHTML=
+        "Telah menyertai Escape Room Air Musyammas dengan baik.";
+    }
+}
+
+</script>
+
+</body>
+</html>
